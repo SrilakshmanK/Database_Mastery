@@ -1,0 +1,15 @@
+1NF
+│
+├── Is each cell atomic?
+│
+↓
+2NF
+│
+├── If there's a composite key,
+│   does every attribute need the WHOLE key?
+│
+↓
+3NF
+│
+└── Does every attribute belong directly
+    to the thing identified by the key?

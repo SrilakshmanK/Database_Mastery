@@ -1,0 +1,25 @@
+ER model Requirements 
+
+
+1. Entities
+2. Relationship
+3. Cardinality
+4. Where the foreign key goes
+5. One attribute that belongs
+
+
+Requirements
+     ↓
+Identify Entities
+     ↓
+Identify Attributes
+     ↓
+Identify Relationships
+     ↓
+Determine Cardinality
+     ↓
+Identify Keys
+     ↓
+Apply Constraints
+     ↓
+Create Schema
