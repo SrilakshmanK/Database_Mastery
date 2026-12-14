@@ -1,5 +1,7 @@
 # DB V01 — Database Fundamentals & Data Modeling
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 01
 
 ---
@@ -130,6 +132,8 @@ The objective is **engineering understanding**, not memorization.
 ---
 
 # CHAPTER 01 — DATA, INFORMATION & DATABASES
+
+Tier: CORE
 
 ## 1.1 What Is Data?
 
@@ -289,6 +293,8 @@ This question leads directly to the next chapter.
 
 # CHAPTER 02 — WHY DATABASES EXIST
 
+Tier: CORE
+
 Before databases became common, applications could simply store information in files.
 
 For example:
@@ -442,6 +448,8 @@ Performance
 
 # CHAPTER 03 — DATABASE TYPES & DATA MODELS
 
+Tier: CORE
+
 Not every problem requires the same type of database.
 
 ---
@@ -593,6 +601,8 @@ Important distinction:
 
 # CHAPTER 04 — RELATIONAL DATABASE FUNDAMENTALS
 
+Tier: CORE
+
 The relational model is the foundation of our PostgreSQL journey.
 
 ---
@@ -690,6 +700,8 @@ This is one of the most important database principles:
 ---
 
 # CHAPTER 05 — TABLES, ROWS, COLUMNS & DATA TYPES
+
+Tier: CORE
 
 Before designing relationships, understand what a table actually represents.
 
@@ -814,6 +826,8 @@ NULL becomes extremely important when we study:
 ---
 
 # CHAPTER 06 — KEYS & CONSTRAINTS
+
+Tier: CORE
 
 This is one of the most important chapters.
 
@@ -985,6 +999,8 @@ the database can reject invalid relationships.
 
 # CHAPTER 07 — RELATIONSHIPS & CARDINALITY
 
+Tier: CORE
+
 Applications are built from related entities.
 
 ---
@@ -1062,6 +1078,8 @@ This becomes critical when designing schemas.
 ---
 
 # CHAPTER 08 — ENTITY-RELATIONSHIP MODELING
+
+Tier: CORE
 
 Before creating tables, model the real-world problem.
 
@@ -1154,6 +1172,8 @@ Database engineering begins before SQL.
 ---
 
 # CHAPTER 09 — DATABASE SCHEMA DESIGN
+
+Tier: CORE
 
 Schema design means turning a real-world domain into a structured data model.
 
@@ -1258,6 +1278,8 @@ This workflow will become extremely important when we later design the database 
 ---
 
 # CHAPTER 10 — NORMALIZATION
+
+Tier: CORE
 
 Normalization is one of the most commonly misunderstood database concepts.
 
@@ -1384,6 +1406,8 @@ Normalization reduces:
 
 # CHAPTER 11 — DENORMALIZATION
 
+Tier: CORE
+
 Normalization is not an absolute law.
 
 Sometimes we intentionally duplicate data for performance or convenience.
@@ -1439,6 +1463,8 @@ This distinction becomes important in production systems.
 ---
 
 # CHAPTER 12 — TRANSACTIONS & ACID
+
+Tier: CORE
 
 This is one of the most important foundations for backend engineering.
 
@@ -1511,6 +1537,8 @@ Understand the engineering problem each property addresses.
 ---
 
 # CHAPTER 13 — CONCURRENCY FUNDAMENTALS
+
+Tier: CORE
 
 Modern databases are rarely used by one person.
 
@@ -1589,6 +1617,8 @@ Database concurrency is therefore an application engineering problem, not merely
 
 # CHAPTER 14 — INDEX FUNDAMENTALS
 
+Tier: CORE
+
 An index helps the database find data more efficiently.
 
 ---
@@ -1657,6 +1687,8 @@ We'll study actual PostgreSQL index types and query planning in later volumes.
 ---
 
 # CHAPTER 15 — DATA INTEGRITY & VALIDATION
+
+Tier: CORE
 
 Data integrity means keeping data correct and consistent.
 
@@ -1728,6 +1760,8 @@ The database should be a final line of defense.
 ---
 
 # CHAPTER 16 — DATABASE SECURITY FUNDAMENTALS
+
+Tier: CORE
 
 Security starts at the database layer.
 
@@ -1827,6 +1861,8 @@ and in:
 
 # CHAPTER 17 — BACKUP, RECOVERY & DURABILITY FUNDAMENTALS
 
+Tier: CORE
+
 A database is not safe merely because it is running.
 
 ---
@@ -1897,6 +1933,8 @@ They become important later with:
 ---
 
 # CHAPTER 18 — APPLICATION ↔ DATABASE ARCHITECTURE
+
+Tier: CORE
 
 Now connect databases to your existing backend knowledge.
 
@@ -2008,6 +2046,8 @@ This becomes important when we study backend performance and production systems.
 ---
 
 # CHAPTER 19 — DATABASE DESIGN WORKFLOW
+
+Tier: CORE
 
 This chapter turns everything into a repeatable engineering process.
 
@@ -2156,6 +2196,8 @@ Test:
 
 # CHAPTER 20 — DATABASE FAILURE & DESIGN MISTAKES
 
+Tier: CORE
+
 This chapter is about learning from bad designs.
 
 ---
@@ -2263,6 +2305,8 @@ Verify
 ---
 
 # CHAPTER 21 — MINI-PROJECT
+
+Tier: CORE
 
 # Project: Real-World Database Design Lab
 
@@ -2525,6 +2569,8 @@ For every case answer:
 ---
 
 # CHAPTER 22 — FINAL REVIEW & ENGINEERING ASSESSMENT
+
+Tier: CORE
 
 At the end of V01, you should be able to explain:
 

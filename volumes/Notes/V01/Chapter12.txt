@@ -1,0 +1,6 @@
+ACID	Your mental model
+
+Atomicity	All operations happen, or none happen
+Consistency	Database rules remain valid
+Isolation	Concurrent transactions don't improperly interfere
+Durability	Committed changes survive failures

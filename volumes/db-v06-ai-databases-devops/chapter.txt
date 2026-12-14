@@ -1,5 +1,7 @@
 # DB V06 — AI-Native Databases & Database DevOps
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 06
 
 ---
@@ -227,6 +229,8 @@ Later, if a real project requires a specialized vector database, you will have e
 
 # CHAPTER 01 — DATABASES IN AI SYSTEMS
 
+Tier: CORE
+
 Traditional applications often look like:
 
 ```text
@@ -339,6 +343,8 @@ This prevents architecture confusion.
 
 # CHAPTER 02 — AI DATA ARCHITECTURE
 
+Tier: CORE
+
 AI applications introduce several data flows.
 
 ---
@@ -444,6 +450,8 @@ A database design must account for the entire lifecycle.
 ---
 
 # CHAPTER 03 — EMBEDDINGS AS DATABASE DATA
+
+Tier: CORE
 
 An embedding is a numerical representation of information.
 
@@ -566,6 +574,8 @@ Because changing embedding models can change vector dimensions and similarity be
 
 # CHAPTER 04 — POSTGRESQL + PGVECTOR
 
+Tier: CORE
+
 PostgreSQL can store vector data using:
 
 > pgvector
@@ -655,9 +665,81 @@ document_chunks
 
 Now vector search can be combined with ordinary SQL filtering.
 
+
+---
+
+# 4.5 Install pgvector
+
+The pgvector extension is packaged for your PostgreSQL 18:
+
+```bash
+sudo apt install -y postgresql-18-pgvector
+```
+
+Enable it once in each database that needs it. Creating an extension needs elevated privileges, so do it as `postgres`:
+
+```bash
+sudo -u postgres psql -d ai_lab -c "CREATE EXTENSION IF NOT EXISTS vector;"
+```
+
+(Create the `ai_lab` database first, owned by `app_user`, as in DB V02 §23.5.) In `psql`, `\dx` lists the installed extensions.
+
+The main roadmap's Docker files use the image `pgvector/pgvector:pg18`, which has pgvector preinstalled.
+
+---
+
+# 4.6 Vector Types and Their Limits
+
+```text
+vector(n)     32-bit floats; indexes support up to 2,000 dimensions
+halfvec(n)    16-bit floats; half the storage; indexes support up to 4,000 dimensions
+bit(n)        binary vectors
+sparsevec(n)  mostly-zero vectors (stores only the non-zero values)
+```
+
+The `n` in `vector(n)` must equal the number of dimensions your embedding model produces. Inserting a vector of the wrong length is an error.
+
+---
+
+# 4.7 Lab — Store Vectors from Python
+
+```bash
+pip install "psycopg[binary]" pgvector numpy
+```
+
+```python
+import numpy as np
+import psycopg
+from pgvector.psycopg import register_vector
+
+DSN = "host=localhost port=5432 dbname=ai_lab user=app_user password=change_me"
+
+with psycopg.connect(DSN) as conn:
+    register_vector(conn)          # teaches psycopg the vector type; needs the extension
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS items (
+            id        BIGSERIAL PRIMARY KEY,
+            label     TEXT NOT NULL,
+            embedding VECTOR(384) NOT NULL
+        )
+    """)
+    rng = np.random.default_rng(42)
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO items (label, embedding) VALUES (%s, %s)",
+            [(f"item-{i}", rng.random(384, dtype=np.float32)) for i in range(1000)],
+        )
+```
+
+Random vectors are enough to learn the SQL mechanics. You'll store real embeddings from Ollama in Ch 07 (you set Ollama up in main roadmap V09).
+
+Check in `psql`: count the rows, and look at one embedding's first values with `SELECT left(embedding::text, 60) FROM items LIMIT 1;`.
+
 ---
 
 # CHAPTER 05 — VECTOR SIMILARITY SEARCH
+
+Tier: CORE
 
 The database must compare vectors.
 
@@ -749,9 +831,48 @@ Distance calculation
 Top K
 ```
 
+
+---
+
+# 5.6 Distance Operators in SQL
+
+```text
+<->  L2 (Euclidean) distance
+<#>  negative inner product (negative so that ORDER BY ... ASC returns the most similar first)
+<=>  cosine distance          cosine similarity = 1 - cosine distance
+<+>  L1 distance
+```
+
+**Exact nearest-neighbour search** (no index yet: PostgreSQL compares against every row):
+
+```sql
+SELECT id, label,
+       embedding <=> (SELECT embedding FROM items WHERE id = 1) AS distance
+FROM items
+ORDER BY distance
+LIMIT 5;
+```
+
+From Python, pass the query vector as a parameter and order by the expression itself, which is the form an index can use later (§6.6):
+
+```python
+cur.execute(
+    "SELECT id, label FROM items ORDER BY embedding <=> %s LIMIT 5",
+    (query_vector,),
+)
+```
+
+### Lab
+
+1. Find the 5 nearest neighbours of item 1 using `<->`, `<#>` and `<=>`. Do the three orders agree?
+2. Normalize the vectors to length 1 in Python (`v / np.linalg.norm(v)`), store them in a second table, and repeat. Explain why cosine distance and inner product now give the same order.
+3. Write down which operator you'll use for text embeddings, and why (check your embedding model's documentation).
+
 ---
 
 # CHAPTER 06 — VECTOR INDEXING & SEARCH PERFORMANCE
+
+Tier: CORE
 
 Searching every vector becomes expensive at scale.
 
@@ -874,9 +995,71 @@ system performance
 retrieval quality
 ```
 
+
+---
+
+# 6.6 Creating an HNSW Index
+
+```sql
+CREATE INDEX items_embedding_hnsw ON items
+USING hnsw (embedding vector_cosine_ops)
+WITH (m = 16, ef_construction = 64);
+```
+
+* The **operator class** must match the operator you query with: `vector_cosine_ops` for `<=>`, `vector_l2_ops` for `<->`, `vector_ip_ops` for `<#>`. A mismatch means the index is silently not used.
+* `m` (default 16) and `ef_construction` (default 64) control how the graph is built. Higher values: better recall, slower build, more memory.
+* At query time, `hnsw.ef_search` (default 40) controls how much of the graph is searched. Set it for one transaction only:
+
+```sql
+BEGIN;
+SET LOCAL hnsw.ef_search = 100;
+SELECT id FROM items ORDER BY embedding <=> '[...]' LIMIT 10;
+COMMIT;
+```
+
+* Building a large index needs memory. Raise it for your session before building, within what your machine has: `SET maintenance_work_mem = '1GB';`
+* Check that the index is used: `EXPLAIN SELECT ... ORDER BY embedding <=> '[...]' LIMIT 10;` should show an index scan on `items_embedding_hnsw`. With only a few thousand rows PostgreSQL may prefer a plain scan, which is correct behaviour for small tables.
+
+---
+
+# 6.7 IVFFlat (for comparison)
+
+```sql
+CREATE INDEX items_embedding_ivf ON items
+USING ivfflat (embedding vector_cosine_ops)
+WITH (lists = 100);
+
+SET ivfflat.probes = 10;     -- default 1; higher = better recall, slower
+```
+
+IVFFlat groups vectors into `lists` clusters learned from the existing rows, so **create it after the data is loaded**. HNSW is the usual default: a better speed-to-recall trade-off and no training step, at the cost of slower builds and more memory.
+
+---
+
+# 6.8 Lab — Measure Recall vs Speed
+
+1. Load 50,000 random 384-dimension vectors (`executemany` in batches, or write a CSV and use `\copy`).
+2. Choose 20 query vectors. For each, store the **exact** top 10 ids (no index exists yet).
+3. Create the HNSW index.
+4. For `hnsw.ef_search` = 10, 40 and 100, run the same 20 queries. For each, compute recall@10 (how many of the exact top 10 came back, divided by 10) and the average time.
+5. Make a table: ef_search, recall@10, average ms. Write two sentences on the trade-off.
+
+Random vectors are a hard case for approximate indexes, so don't treat your recall numbers as typical of real embeddings. The method is what matters: you'll reuse it in main roadmap V10.
+
+---
+
+# 6.9 Saving Memory (awareness)
+
+* `halfvec` stores each number in 16 bits: half the size, usually with little loss in search quality.
+* **Binary quantization** indexes a 1-bit version of each vector, `CREATE INDEX ... USING hnsw ((binary_quantize(embedding)::bit(384)) bit_hamming_ops);`, then re-ranks the candidates with the full vectors.
+
+Use these only when index memory becomes the problem.
+
 ---
 
 # CHAPTER 07 — METADATA FILTERING & HYBRID RETRIEVAL
+
+Tier: CORE
 
 Pure vector similarity is often insufficient.
 
@@ -977,9 +1160,102 @@ This is particularly useful for:
 * exact error messages
 * semantic concepts
 
+
+---
+
+# 7.5 The Filtering Trap
+
+```sql
+SELECT id
+FROM items
+WHERE category = 'billing'
+ORDER BY embedding <=> '[...]'
+LIMIT 10;
+```
+
+With an approximate index, PostgreSQL first takes the nearest candidates from the index, **then** applies the `WHERE` filter. If `billing` is rare, most candidates are thrown away and you get fewer than 10 rows, sometimes none, with no error.
+
+Fixes:
+
+* **Iterative index scans** (pgvector 0.8.0 and later) keep scanning until enough rows pass the filter:
+
+```sql
+SET hnsw.iterative_scan = strict_order;    -- or relaxed_order
+```
+
+* **Partial indexes** for a few common filter values:
+
+```sql
+CREATE INDEX items_billing_hnsw ON items
+USING hnsw (embedding vector_cosine_ops)
+WHERE (category = 'billing');
+```
+
+* A normal **B-tree index on the filter column** when the filter keeps only a small set of rows. PostgreSQL can then search that small set exactly.
+
+---
+
+# 7.6 Hybrid Search in SQL (Keyword + Vector with RRF)
+
+Keyword search (DB V03 §14.5) finds exact terms such as product codes and names; vector search finds meaning. **Hybrid search** runs both and merges the two ranked lists with **reciprocal rank fusion (RRF)**: each result scores `1 / (k + rank)` in each list (k is usually 60), and the scores are added. RRF uses only ranks, so the two very different score scales never have to be compared.
+
+The query below uses the `passages` table from the §7.7 lab. `$1` is the query embedding and `$2` the query text. In Python, use named placeholders (`%(qvec)s`, `%(qtext)s`) because the embedding appears twice.
+
+```sql
+WITH semantic AS (
+    SELECT id,
+           ROW_NUMBER() OVER (ORDER BY embedding <=> $1) AS rank
+    FROM passages
+    ORDER BY embedding <=> $1
+    LIMIT 20
+),
+keyword AS (
+    SELECT id,
+           ROW_NUMBER() OVER (ORDER BY ts_rank(search, q) DESC) AS rank
+    FROM passages, websearch_to_tsquery('english', $2) AS q
+    WHERE search @@ q
+    ORDER BY ts_rank(search, q) DESC
+    LIMIT 20
+)
+SELECT p.id,
+       p.content,
+       COALESCE(1.0 / (60 + s.rank), 0) + COALESCE(1.0 / (60 + k.rank), 0) AS rrf_score
+FROM semantic s
+FULL OUTER JOIN keyword k ON s.id = k.id
+JOIN passages p ON p.id = COALESCE(s.id, k.id)
+ORDER BY rrf_score DESC
+LIMIT 10;
+```
+
+`ts_rank` is not BM25. BM25 extensions exist for PostgreSQL (for example ParadeDB's `pg_search`), but they aren't part of core PostgreSQL. RRF over core full-text search is a strong, simple default.
+
+---
+
+# 7.7 Lab — Keyword vs Vector vs Hybrid
+
+```sql
+CREATE TABLE passages (
+    id        BIGSERIAL PRIMARY KEY,
+    tenant_id INT NOT NULL,
+    content   TEXT NOT NULL,
+    search    TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
+    embedding VECTOR(768)
+);
+CREATE INDEX passages_search_idx ON passages USING gin (search);
+CREATE INDEX passages_embedding_idx ON passages USING hnsw (embedding vector_cosine_ops);
+```
+
+1. Load 200+ paragraphs of any public-domain text, with `tenant_id` 1 for half and 2 for the other half (you'll use the tenants in Ch 08).
+2. Embed each paragraph with an Ollama embedding model, for example `nomic-embed-text`, which produces 768 dimensions (if you use another model, change `VECTOR(768)` to match it).
+3. Write 10 test questions: some using exact names or codes from the text, some paraphrased.
+4. Run each question with keyword-only, vector-only and hybrid search. Record which method found the right paragraph in the top 5.
+5. Write which question types each method wins, with examples.
+
 ---
 
 # CHAPTER 08 — RAG DATABASE ARCHITECTURE
+
+Tier: CORE
 
 RAG systems require more than a vector column.
 
@@ -1109,9 +1385,68 @@ Activate new version
 
 This avoids partially updated retrieval data.
 
+
+---
+
+# 8.6 Tenant Isolation with Row-Level Security
+
+**Row-level security (RLS)** makes PostgreSQL itself filter every query by tenant, vector search included, so a bug in application code can't leak another tenant's data.
+
+As the table's owner (the role that created it, for example `app_user`):
+
+```sql
+ALTER TABLE passages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE passages FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON passages
+    USING      (tenant_id = current_setting('app.tenant_id')::int)
+    WITH CHECK (tenant_id = current_setting('app.tenant_id')::int);
+```
+
+As `postgres` (only roles with the `CREATEROLE` privilege can create roles), create the role the application connects as: not the owner, not a superuser, and unable to bypass RLS:
+
+```sql
+CREATE ROLE rag_api LOGIN PASSWORD 'change_me' NOSUPERUSER NOBYPASSRLS;
+GRANT SELECT, INSERT, UPDATE, DELETE ON passages TO rag_api;
+GRANT USAGE, SELECT ON SEQUENCE passages_id_seq TO rag_api;
+```
+
+On every request, inside a transaction, the application sets the tenant first:
+
+```sql
+BEGIN;
+SELECT set_config('app.tenant_id', '1', true);    -- true = only for this transaction
+SELECT id, content FROM passages ORDER BY embedding <=> $1 LIMIT 10;
+COMMIT;
+```
+
+`USING` filters the rows you can read or change; `WITH CHECK` stops you writing a row for another tenant.
+
+**Traps you must know:**
+
+* Superusers, roles with `BYPASSRLS`, and the table owner (unless the table has `FORCE ROW LEVEL SECURITY`) **skip the policies**. This is why the app connects as `rag_api`.
+* If the tenant isn't set, the query fails with an error: on a new connection `current_setting` reports an unrecognized parameter; on a reused connection it returns an empty string and the `::int` cast fails. That's what you want: no tenant, no data.
+* With a shared vector index, the policy filters **after** the index scan, the same trap as §7.5. A small tenant can get fewer results. Use iterative scans, or separate indexes or partitions for very large tenants.
+* RLS is the **tenant** boundary. Rules inside a tenant (for example "only HR can read HR documents") need their own design.
+
+---
+
+# 8.7 Lab — Prove the Isolation
+
+Connect as `rag_api` and show, with output pasted in your notes:
+
+1. With `app.tenant_id` = 1, a vector search returns only tenant 1 rows.
+2. With `app.tenant_id` = 1, inserting a row with `tenant_id = 2` fails.
+3. Without setting `app.tenant_id`, the query fails with an error.
+4. Then connect as `postgres` and run the same query: you see both tenants. Explain why the application must never connect this way.
+
+You'll turn these four checks into automated tests in Ch 16.
+
 ---
 
 # CHAPTER 09 — DOCUMENT & CHUNK DATA MODELING
+
+Tier: CORE
 
 Chunking creates a database design problem.
 
@@ -1195,9 +1530,117 @@ tenant_id
 
 Every retrieval query must respect it.
 
+
+---
+
+# 9.5 Schema for Documents and Chunks
+
+```sql
+CREATE TABLE documents (
+    id           BIGSERIAL   PRIMARY KEY,
+    tenant_id    INT         NOT NULL,
+    source_uri   TEXT        NOT NULL,             -- file path or URL
+    title        TEXT,
+    content_hash TEXT        NOT NULL,             -- SHA-256 of the extracted text
+    version      INT         NOT NULL DEFAULT 1,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, source_uri)
+);
+
+CREATE TABLE chunks (
+    id              BIGSERIAL   PRIMARY KEY,
+    tenant_id       INT         NOT NULL,
+    document_id     BIGINT      NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    chunk_index     INT         NOT NULL,
+    content         TEXT        NOT NULL,
+    token_count     INT,
+    embedding_model TEXT        NOT NULL,          -- e.g. 'nomic-embed-text'
+    embedding       VECTOR(768),
+    search          TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (document_id, chunk_index)
+);
+
+CREATE INDEX chunks_tenant_idx    ON chunks (tenant_id);
+CREATE INDEX chunks_search_idx    ON chunks USING gin (search);
+CREATE INDEX chunks_embedding_idx ON chunks USING hnsw (embedding vector_cosine_ops);
+```
+
+Why each column exists:
+
+* `content_hash`: tells you whether a document changed since the last ingestion.
+* `embedding_model`: vectors from different models can't be compared, so every row records which model made it.
+* `ON DELETE CASCADE`: deleting a document deletes its chunks.
+* `UNIQUE (document_id, chunk_index)`: a chunk can't be stored twice.
+
+---
+
+# 9.6 Idempotent Ingestion
+
+Ingestion jobs fail and get retried, so running one twice must change nothing. Run this from Python, with named parameters:
+
+```sql
+INSERT INTO documents (tenant_id, source_uri, title, content_hash)
+VALUES (%(tenant)s, %(uri)s, %(title)s, %(hash)s)
+ON CONFLICT (tenant_id, source_uri) DO UPDATE
+    SET content_hash = EXCLUDED.content_hash,
+        title        = EXCLUDED.title,
+        version      = documents.version + 1
+    WHERE documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+RETURNING id, version;
+```
+
+* A new document is inserted and returns its id.
+* A changed document (different hash) is updated, its version goes up, and it returns its id.
+* An unchanged document matches no `WHERE`, so **no row is returned**. Your code reads "nothing returned" as "skip it".
+
+For a new or changed document, replace its chunks in one transaction: `DELETE FROM chunks WHERE document_id = ...`, then insert the new chunks with `executemany`. Either the whole document is updated or none of it is.
+
+Track jobs in a table so you can see what failed and retry it:
+
+```sql
+CREATE TABLE ingestion_jobs (
+    id          BIGSERIAL   PRIMARY KEY,
+    tenant_id   INT         NOT NULL,
+    source_uri  TEXT        NOT NULL,
+    status      TEXT        NOT NULL DEFAULT 'queued'
+                CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
+    attempts    INT         NOT NULL DEFAULT 0,
+    error       TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+---
+
+# 9.7 Changing the Embedding Model
+
+When you switch to a new embedding model, every vector must be regenerated: old and new vectors can't be compared, and the dimension may change.
+
+1. Add a new column (or table) for the new model's vectors, with its own dimension.
+2. Fill it with a background job, in batches, while the old column keeps serving searches.
+3. Build the index on the new column.
+4. Switch queries to the new column with a configuration flag, and compare on your eval set.
+5. Drop the old column only after the switch is proven.
+
+---
+
+# 9.8 Lab — Build the Ingestion Script
+
+In Python: read every `.txt` and `.md` file in a folder, compute a SHA-256 hash of the text, upsert the document (§9.6), split new or changed documents into paragraphs, embed them with Ollama, and replace their chunks in one transaction. Record each run in `ingestion_jobs`.
+
+Prove three things:
+
+1. Running it twice in a row changes nothing the second time.
+2. Editing one file re-ingests only that file (its version goes up).
+3. Deleting a document from `documents` removes its chunks.
+
 ---
 
 # CHAPTER 10 — CONVERSATION, MEMORY & AI STATE
+
+Tier: CORE
 
 AI applications also need state.
 
@@ -1293,9 +1736,96 @@ for:
 
 But durable conversation history can remain in PostgreSQL.
 
+
+---
+
+# 10.5 Agent State in PostgreSQL (LangGraph)
+
+LangGraph, which you'll use in main roadmap V11, saves agent state in PostgreSQL: a **checkpointer** stores each conversation thread's state step by step, and a **store** keeps long-term memory across threads.
+
+```bash
+pip install langgraph-checkpoint-postgres
+```
+
+```python
+from langgraph.checkpoint.postgres import PostgresSaver
+
+DB_URI = "postgresql://app_user:change_me@localhost:5432/ai_lab"
+
+with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
+    checkpointer.setup()     # first run only: creates its tables
+```
+
+Use `AsyncPostgresSaver` (from `langgraph.checkpoint.postgres.aio`) in async apps. Its documentation warns that checkpoints grow without limit, so plan a scheduled job that deletes old threads. Library APIs change quickly: check the current LangGraph docs when you build with it in V11.
+
+In `psql`, run `\dt` after `setup()` and look at the tables it created.
+
+---
+
+# 10.6 Operational Tables for AI Applications
+
+Alongside conversations and messages (§10.1–10.4), production AI apps keep these:
+
+```sql
+-- every model call (you built and queried this in DB V03 §11.7)
+-- llm_calls(tenant_id, model, prompt_version, input_tokens, output_tokens, cost_usd, latency_ms, created_at)
+
+CREATE TABLE eval_runs (
+    id             BIGSERIAL   PRIMARY KEY,
+    dataset_name   TEXT        NOT NULL,
+    git_commit     TEXT,
+    prompt_version TEXT        NOT NULL,
+    model          TEXT        NOT NULL,
+    started_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE eval_results (
+    run_id  BIGINT  NOT NULL REFERENCES eval_runs(id) ON DELETE CASCADE,
+    case_id TEXT    NOT NULL,
+    metric  TEXT    NOT NULL,        -- e.g. 'recall_at_5', 'faithfulness'
+    score   NUMERIC NOT NULL,
+    PRIMARY KEY (run_id, case_id, metric)
+);
+
+CREATE TABLE feedback (
+    id         BIGSERIAL   PRIMARY KEY,
+    tenant_id  INT         NOT NULL,
+    message_id BIGINT      NOT NULL,     -- add a foreign key to your messages table
+    rating     SMALLINT    NOT NULL CHECK (rating IN (-1, 1)),
+    comment    TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+Compare two eval runs, metric by metric:
+
+```sql
+SELECT metric,
+       avg(score) FILTER (WHERE run_id = 1) AS run_1,
+       avg(score) FILTER (WHERE run_id = 2) AS run_2
+FROM eval_results
+WHERE run_id IN (1, 2)
+GROUP BY metric
+ORDER BY metric;
+```
+
+---
+
+# 10.7 Retention
+
+Decide how long each kind of data is kept, write it down, and enforce it with scheduled deletes: conversations, checkpoints, model-call logs, eval results. Logs grow fastest; partitioning big log tables by month (DB V04 Ch 22, LATER) makes deleting old data cheap.
+
+### Lab
+
+1. Run `PostgresSaver.setup()` against `ai_lab` and inspect the tables it creates.
+2. Create `eval_runs` and `eval_results`, insert two fake runs, and run the comparison query.
+3. Write the `DELETE` statements your retention policy needs, and test them on fake old rows.
+
 ---
 
 # CHAPTER 11 — MONGODB IN AI APPLICATIONS
+
+Tier: SKIM — awareness of MongoDB in AI apps; the hands-on part is LATER with the rest of MongoDB.
 
 MongoDB can be useful when AI applications deal with flexible document structures.
 
@@ -1357,6 +1887,8 @@ Use MongoDB when its flexible document model provides a real advantage.
 ---
 
 # CHAPTER 12 — REDIS IN AI APPLICATIONS
+
+Tier: CORE
 
 Redis becomes particularly useful in AI systems because model calls can be expensive and slow.
 
@@ -1445,9 +1977,18 @@ cost/day
 
 depending on how the application tracks usage.
 
+
+---
+
+# 12.5 Redis for AI Today (awareness)
+
+Redis now also offers vector search (including a native vector-set data type in Redis 8), semantic caching, and agent-memory integrations; LangGraph can store checkpoints in Redis too. In this plan, the split stays simple: **PostgreSQL is the source of truth**, vectors included; **Redis is for speed**: caching, rate limits, short-lived session state and job queues.
+
 ---
 
 # CHAPTER 13 — AI CACHING & SEMANTIC CACHE CONCEPTS
+
+Tier: CORE
 
 Traditional cache:
 
@@ -1527,6 +2068,8 @@ may not be safely reusable.
 ---
 
 # CHAPTER 14 — DATABASE MIGRATIONS & SCHEMA EVOLUTION
+
+Tier: LATER — with main roadmap V13 CI/CD.
 
 Production databases change.
 
@@ -1613,6 +2156,8 @@ Database
 ---
 
 # CHAPTER 15 — MIGRATION SAFETY & ZERO-DOWNTIME CHANGES
+
+Tier: LATER — with main roadmap V13 CI/CD.
 
 Schema changes can break running applications.
 
@@ -1729,6 +2274,8 @@ What happens under live traffic?
 
 # CHAPTER 16 — DATABASE TESTING
 
+Tier: CORE
+
 Database code must be tested.
 
 ---
@@ -1807,9 +2354,24 @@ But don't assume every production migration can be safely reversed.
 
 Sometimes the safer strategy is a forward corrective migration.
 
+
+---
+
+# 16.7 Tests Every AI Database Needs
+
+Write these as pytest tests against a real PostgreSQL test database (the same way the main roadmap's CI runs tests against a PostgreSQL service):
+
+1. **Tenant isolation:** your four checks from §8.7.
+2. **Idempotent ingestion:** ingest a folder twice; row counts don't change the second time.
+3. **Cascade delete:** deleting a document removes all its chunks.
+4. **Filtered search returns enough rows:** with iterative scans on, a rare-category query returns the requested number of rows.
+5. **Embedding dimension:** inserting a vector of the wrong length fails.
+
 ---
 
 # CHAPTER 17 — DATABASE CI/CD
+
+Tier: LATER — with main roadmap V13 CI/CD.
 
 Now database engineering connects directly with DevOps.
 
@@ -1891,6 +2453,8 @@ Do not treat database changes as an afterthought to application deployment.
 ---
 
 # CHAPTER 18 — DOCKERIZED DATABASE DEVELOPMENT
+
+Tier: LATER — review during main roadmap V12 Docker; Docker Lite (V08) and Ship It already taught this.
 
 Docker provides reproducible development environments.
 
@@ -1977,6 +2541,8 @@ based on operational requirements.
 
 # CHAPTER 19 — MANAGED CLOUD DATABASES
 
+Tier: LATER — with main roadmap V14 AWS.
+
 Cloud platforms provide managed database services.
 
 Examples include managed PostgreSQL and MongoDB offerings.
@@ -2054,6 +2620,8 @@ Cost
 ---
 
 # CHAPTER 20 — DATABASE SECURITY & SECRETS
+
+Tier: LATER — with main roadmap V17 DevSecOps. Row-level security is taught now in §8.6.
 
 Security must exist across the entire lifecycle.
 
@@ -2180,6 +2748,8 @@ Tenant A
 
 # CHAPTER 21 — DATABASE OBSERVABILITY
 
+Tier: LATER — with main roadmap V18 Observability.
+
 Database observability connects directly with DevOps.
 
 ---
@@ -2274,6 +2844,8 @@ Alerts should correspond to actionable problems.
 ---
 
 # CHAPTER 22 — BACKUP, RECOVERY & DISASTER PLANNING
+
+Tier: LATER — with main roadmap V17 DevSecOps.
 
 AI databases contain valuable information.
 
@@ -2387,6 +2959,8 @@ Who performs the recovery?
 
 # CHAPTER 23 — DATABASE INFRASTRUCTURE AS CODE
 
+Tier: LATER — with main roadmap V15 Terraform.
+
 Database infrastructure becomes part of DevOps.
 
 Tools such as Terraform can manage cloud infrastructure.
@@ -2458,6 +3032,8 @@ These layers interact but should not be confused.
 ---
 
 # CHAPTER 24 — DATABASE OPERATIONS IN KUBERNETES
+
+Tier: LATER — with main roadmap V16 Kubernetes.
 
 Kubernetes introduces another deployment decision.
 
@@ -2535,6 +3111,8 @@ But you must own the operational burden.
 ---
 
 # CHAPTER 25 — PRODUCTION AI DATABASE ARCHITECTURE
+
+Tier: CORE
 
 Now combine everything.
 
@@ -2688,9 +3266,40 @@ Database
 
 This is a critical security boundary.
 
+
+---
+
+# 25.7 Deleting a User's Data Everywhere
+
+When a customer leaves or asks for deletion, their data must go from **every** place it lives. List those places for your system, then write and test one deletion procedure:
+
+* PostgreSQL: documents (chunks follow through `ON DELETE CASCADE`), conversations, messages, memories, feedback, model-call logs.
+* Redis: keys. Give every key a tenant or user prefix (for example `t:42:cache:...`) so you can find them with `SCAN ... MATCH 't:42:*'`. Never use `KEYS` in production: it blocks Redis.
+* Caches, semantic caches included.
+* The tracing system (for example Langfuse): use its documented deletion feature.
+* Uploaded files in object storage.
+* Backups: they expire on a schedule. Document that deleted data disappears from backups when they expire.
+
+---
+
+# 25.8 Choosing Where Vectors Live
+
+* **Default: pgvector in your main PostgreSQL.** You get joins, transactions, row-level security and one backup for everything.
+* **Consider a dedicated vector database** (Qdrant, Weaviate, Pinecone, Milvus) when vectors reach the tens of millions and you can't meet latency targets after tuning, when query rates are very high, or when you need the vector index scaled across machines. Published guidance on the threshold varies widely (roughly 5 to 50 million vectors), so decide with measurements, not rules of thumb.
+* **For prototypes and notebooks:** in-process libraries such as FAISS, or embedded stores such as Chroma. Job postings often list these, so know what they are.
+* **MongoDB** offers vector search in Community Edition too, which matters for MERN stacks.
+
+---
+
+# 25.9 OLTP vs OLAP (awareness)
+
+PostgreSQL is built for **OLTP** (online transaction processing): many small reads and writes, with transactions. Analysing billions of events, such as traces and logs, is **OLAP** (online analytical processing) work, done by column-oriented databases such as ClickHouse. Langfuse, for example, keeps application data in PostgreSQL and traces in ClickHouse. DuckDB runs analytical SQL over local files. You don't need these now; know why they exist.
+
 ---
 
 # CHAPTER 26 — DATABASE COST ENGINEERING
+
+Tier: LATER — with main roadmap V19 LLMOps.
 
 Production database engineering includes cost.
 
@@ -2812,6 +3421,8 @@ Do not optimize based on intuition alone.
 ---
 
 # CHAPTER 27 — MINI-PROJECT
+
+Tier: CORE — weeks 28–29: Phases 1–11 plus the requirements in §27.10. Phases 12–15 STRETCH; Phase 16 LATER (main roadmap V18).
 
 # Project: AI Knowledge Database Platform
 
@@ -3356,9 +3967,28 @@ ai-knowledge-database/
 └── ci/
 ```
 
+
+---
+
+# 27.10 What This Plan Requires for the Mini-Project
+
+**REQUIRED (weeks 28–29):** Phases 1–11, plus:
+
+1. Row-level security on `chunks` and `documents`, with the isolation tests from §16.
+2. Hybrid search with reciprocal rank fusion (§7.6).
+3. Idempotent ingestion with content hashes and an `ingestion_jobs` table (§9.6).
+4. An `llm_calls` table and the p95-latency and cost-per-tenant queries (DB V03 §11.7).
+5. A tested procedure that deletes one tenant's data (§25.7).
+
+**STRETCH:** Phases 12–15. You already know Docker and CI from main roadmap Ship It.
+
+**LATER:** Phase 16, with main roadmap V18 Observability.
+
 ---
 
 # CHAPTER 28 — DATABASE DEVOPS FAILURE DRILLS
+
+Tier: LATER — with main roadmap V20 SRE.
 
 This chapter turns the roadmap into operational skill.
 
@@ -3567,6 +4197,8 @@ What recovery action is required?
 ---
 
 # CHAPTER 29 — FINAL DATABASE ENGINEERING ASSESSMENT
+
+Tier: CORE — partly. Week 29, after DB-CP3 if time allows: Parts 1, 2, 3, 5 and 6 (if there is no time, they move to LATER with Part 4). Part 4 (MongoDB) is LATER, after you are hired, with the MongoDB chapters. Parts 7 and 8 are LATER, with main roadmap V20 SRE.
 
 This is the final assessment for the entire six-volume database roadmap.
 

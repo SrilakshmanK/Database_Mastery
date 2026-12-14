@@ -1,5 +1,7 @@
 # DB V03 — SQL & Query Engineering
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 03
 
 ---
@@ -179,6 +181,8 @@ A fast query that returns the wrong answer is still a bad query.
 
 # CHAPTER 01 — HOW TO THINK ABOUT SQL PROBLEMS
 
+Tier: CORE
+
 The biggest mistake beginners make is starting with syntax.
 
 They see:
@@ -305,6 +309,8 @@ This thinking is more valuable than memorizing syntax.
 
 # CHAPTER 02 — RELATIONAL QUERY THINKING
 
+Tier: CORE
+
 SQL works naturally with sets of rows.
 
 Think in terms of:
@@ -418,6 +424,8 @@ Mixing these levels accidentally causes many SQL bugs.
 ---
 
 # CHAPTER 03 — ADVANCED JOIN REASONING
+
+Tier: CORE
 
 Joins are not just syntax.
 
@@ -575,6 +583,8 @@ This is a powerful debugging technique.
 
 # CHAPTER 04 — SUBQUERIES DEEP DIVE
 
+Tier: CORE
+
 Subqueries allow one query to use the result of another.
 
 ---
@@ -690,6 +700,8 @@ We will compare plans in later chapters.
 
 # CHAPTER 05 — COMMON TABLE EXPRESSIONS
 
+Tier: CORE
+
 CTEs use:
 
 ```sql
@@ -785,6 +797,8 @@ This is excellent deliberate practice.
 
 # CHAPTER 06 — RECURSIVE QUERIES
 
+Tier: CORE
+
 Recursive CTEs solve hierarchical problems.
 
 ---
@@ -877,6 +891,8 @@ Do not use recursion merely because SQL supports it.
 
 # CHAPTER 07 — SET OPERATIONS
 
+Tier: CORE
+
 SQL allows combining result sets.
 
 ---
@@ -943,6 +959,8 @@ They are useful for:
 ---
 
 # CHAPTER 08 — CONDITIONAL LOGIC & DATA TRANSFORMATION
+
+Tier: CORE
 
 SQL can transform data as part of queries.
 
@@ -1019,6 +1037,8 @@ This is why SQL is powerful for data engineering.
 ---
 
 # CHAPTER 09 — ADVANCED AGGREGATION
+
+Tier: CORE
 
 Aggregation becomes much more interesting when answering real business questions.
 
@@ -1123,6 +1143,8 @@ This is often cleaner than multiple subqueries.
 
 # CHAPTER 10 — WINDOW FUNCTIONS
 
+Tier: CORE
+
 Window functions are one of the most important advanced SQL concepts.
 
 They allow calculations across related rows **without collapsing those rows into one row per group**.
@@ -1208,6 +1230,8 @@ Ties receive the same rank without gaps.
 ---
 
 # CHAPTER 11 — RANKING, RUNNING TOTALS & ANALYTICS
+
+Tier: CORE
 
 Window functions become extremely powerful for analytics.
 
@@ -1306,9 +1330,107 @@ Calculation
 Original rows + calculated result
 ```
 
+
+---
+
+# 11.7 Analytics for AI Systems
+
+AI applications log every model call. The same window functions and aggregates you just learned answer the questions an AI team asks every day: how slow, how expensive, getting better or worse?
+
+**Create practice data**
+
+```sql
+CREATE TABLE llm_calls (
+    id             BIGSERIAL     PRIMARY KEY,
+    tenant_id      INT           NOT NULL,
+    model          TEXT          NOT NULL,
+    prompt_version TEXT          NOT NULL,
+    input_tokens   INT           NOT NULL,
+    output_tokens  INT           NOT NULL,
+    cost_usd       NUMERIC(10,6) NOT NULL,
+    latency_ms     INT           NOT NULL,
+    created_at     TIMESTAMPTZ   NOT NULL DEFAULT now()
+);
+
+INSERT INTO llm_calls
+    (tenant_id, model, prompt_version, input_tokens, output_tokens, cost_usd, latency_ms, created_at)
+SELECT
+    1 + (random() * 4)::int,
+    (ARRAY['small-model', 'large-model'])[1 + (random())::int],
+    'v1',
+    100 + (random() * 2000)::int,
+    50  + (random() * 800)::int,
+    round((random() * 0.02)::numeric, 6),
+    200 + (random() * 3000)::int,
+    now() - random() * interval '30 days'
+FROM generate_series(1, 20000);
+```
+
+**Median and p95 latency per day** (`percentile_cont` is an ordered-set aggregate: it needs `WITHIN GROUP (ORDER BY ...)`):
+
+```sql
+SELECT date_trunc('day', created_at) AS day,
+       percentile_cont(0.5)  WITHIN GROUP (ORDER BY latency_ms) AS p50_ms,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_ms,
+       count(*) AS calls
+FROM llm_calls
+GROUP BY day
+ORDER BY day;
+```
+
+**Cost per tenant per day**
+
+```sql
+SELECT tenant_id,
+       date_trunc('day', created_at) AS day,
+       sum(cost_usd) AS cost_usd
+FROM llm_calls
+GROUP BY tenant_id, day
+ORDER BY day, tenant_id;
+```
+
+**7-day moving average of daily cost** (a window function over an aggregate):
+
+```sql
+WITH daily AS (
+    SELECT date_trunc('day', created_at) AS day,
+           sum(cost_usd) AS cost_usd
+    FROM llm_calls
+    GROUP BY 1
+)
+SELECT day,
+       cost_usd,
+       avg(cost_usd) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS cost_7d_avg
+FROM daily
+ORDER BY day;
+```
+
+**The 3 most expensive calls per tenant**
+
+```sql
+SELECT tenant_id, id, cost_usd
+FROM (
+    SELECT tenant_id, id, cost_usd,
+           ROW_NUMBER() OVER (PARTITION BY tenant_id ORDER BY cost_usd DESC) AS rn
+    FROM llm_calls
+) ranked
+WHERE rn <= 3
+ORDER BY tenant_id, cost_usd DESC;
+```
+
+### Exercises
+
+1. Which model has the higher p95 latency?
+2. Total tokens per tenant this week vs last week, side by side.
+3. The share of calls slower than 2,000 ms, per day, as a percentage.
+
+You'll compute the same numbers from real traces in main roadmap V10 and V11.
+
 ---
 
 # CHAPTER 12 — NULL, THREE-VALUED LOGIC & EDGE CASES
+
+Tier: CORE
 
 Complex SQL often fails at the edges.
 
@@ -1414,6 +1536,8 @@ This is query engineering.
 
 # CHAPTER 13 — DATE & TIME QUERY ENGINEERING
 
+Tier: CORE
+
 Dates are a major source of bugs.
 
 ---
@@ -1481,6 +1605,8 @@ Don't treat timezone handling as formatting only.
 
 # CHAPTER 14 — TEXT SEARCH & STRING QUERY PATTERNS
 
+Tier: CORE
+
 ---
 
 # 14.1 LIKE
@@ -1543,9 +1669,89 @@ matching
 
 This becomes particularly interesting when connected to AI/RAG later.
 
+
+---
+
+# 14.5 Full-Text Search, Hands-On
+
+Full-text search finds **words** (and their forms), not raw substrings.
+
+```sql
+SELECT to_tsvector('english', 'The quick brown foxes jumped');
+-- 'brown':3 'fox':4 'jump':5 'quick':2
+```
+
+The text is split into words, common words such as "the" are dropped, and words are reduced to stems ("foxes" becomes "fox"). A query is turned into a `tsquery`, and `@@` checks for a match:
+
+```sql
+SELECT to_tsvector('english', 'The quick brown foxes jumped')
+       @@ to_tsquery('english', 'fox & jump');            -- true
+
+SELECT websearch_to_tsquery('english', 'brown fox -dog');
+-- 'brown' & 'fox' & !'dog'
+```
+
+`websearch_to_tsquery` accepts the kind of text users type into a search box (quotes, `-` to exclude, `or`), so use it for user input.
+
+**Store and index it**
+
+```sql
+CREATE TABLE articles (
+    id    BIGSERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    body  TEXT NOT NULL
+);
+
+ALTER TABLE articles
+    ADD COLUMN search tsvector
+    GENERATED ALWAYS AS (
+        to_tsvector('english', coalesce(title, '') || ' ' || coalesce(body, ''))
+    ) STORED;
+
+CREATE INDEX articles_search_idx ON articles USING gin (search);
+```
+
+A **generated column** is computed by PostgreSQL whenever the row changes, so it can never fall out of date. **GIN** is the index type for "which rows contain this word".
+
+**Search and rank**
+
+```sql
+SELECT id, title, ts_rank(search, q) AS rank
+FROM articles, websearch_to_tsquery('english', 'postgres backup') AS q
+WHERE search @@ q
+ORDER BY rank DESC
+LIMIT 10;
+```
+
+`ts_rank` scores how well a row matches. It is **not** BM25, the ranking used by search engines. Extensions such as ParadeDB's `pg_search` add BM25 to PostgreSQL; awareness only for now. In DB V06 Ch 07 you'll combine this keyword search with vector search ("hybrid search").
+
+---
+
+# 14.6 Fast Substring Search with pg_trgm
+
+`ILIKE '%sri%'` can't use a normal B-tree index (§14.3). The `pg_trgm` extension (included with PostgreSQL) can:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX users_name_trgm_idx ON users USING gin (name gin_trgm_ops);
+
+SELECT * FROM users WHERE name ILIKE '%sri%';
+```
+
+It also offers `similarity()` for typo-tolerant matching. Use full-text search for words in documents and `pg_trgm` for partial matches in short fields such as names.
+
+### Lab
+
+1. Create `articles` and load at least 1,000 rows (generate them with Python or use any public-domain text split into paragraphs).
+2. Run five searches with `websearch_to_tsquery`, including one with `-` and one with quotes.
+3. Run `EXPLAIN ANALYZE` on a search before and after creating the GIN index (Chapter 19). Record both timings.
+4. Create a `users` table with a `name` column and 10,000 generated names (for example `'user_' || g` from `generate_series(1, 10000) AS g`). Create the trigram index and show with `EXPLAIN ANALYZE` that an `ILIKE '%...%'` query uses it.
+
 ---
 
 # CHAPTER 15 — PAGINATION & RESULT NAVIGATION
+
+Tier: CORE
 
 Applications rarely return millions of rows.
 
@@ -1627,6 +1833,8 @@ If two rows have the same sort value, add a deterministic tie-breaker such as an
 ---
 
 # CHAPTER 16 — QUERY COMPOSITION & READABILITY
+
+Tier: CORE
 
 A query is code.
 
@@ -1730,6 +1938,8 @@ Better:
 
 # CHAPTER 17 — COMMON SQL ANTI-PATTERNS
 
+Tier: CORE
+
 ---
 
 # Anti-Pattern 1 — SELECT *
@@ -1818,6 +2028,8 @@ The correct solution may be schema redesign.
 
 # CHAPTER 18 — QUERY CORRECTNESS & TESTING
 
+Tier: CORE
+
 A query should be tested like application code.
 
 ---
@@ -1893,6 +2105,8 @@ This becomes important in production systems.
 ---
 
 # CHAPTER 19 — EXPLAIN & QUERY PLANS
+
+Tier: CORE
 
 Now we start understanding what PostgreSQL does with a query.
 
@@ -2021,6 +2235,8 @@ This becomes important for diagnosing poor plans.
 
 # CHAPTER 20 — QUERY PERFORMANCE FUNDAMENTALS
 
+Tier: CORE
+
 Performance isn't just:
 
 > "Make SQL faster."
@@ -2117,6 +2333,8 @@ when the application needs:
 
 # CHAPTER 21 — INDEX-AWARE QUERY ENGINEERING
 
+Tier: CORE
+
 V01 introduced indexes.
 
 V02 used them conceptually.
@@ -2210,6 +2428,8 @@ This is an engineering tradeoff.
 
 # CHAPTER 22 — QUERY OPTIMIZATION WORKFLOW
 
+Tier: CORE
+
 Use a disciplined process.
 
 ---
@@ -2298,6 +2518,8 @@ This is exactly the engineering style used throughout our DevOps roadmap.
 ---
 
 # CHAPTER 23 — REAL-WORLD QUERY DEBUGGING
+
+Tier: CORE
 
 This chapter is deliberately practical.
 
@@ -2415,6 +2637,8 @@ Determine whether the database query itself returns duplicates or the applicatio
 
 # CHAPTER 24 — SQL SECURITY & SAFE QUERY CONSTRUCTION
 
+Tier: CORE
+
 SQL injection remains one of the most important database security concepts.
 
 ---
@@ -2491,6 +2715,8 @@ Explicit column selection is often safer.
 ---
 
 # CHAPTER 25 — MINI-PROJECT
+
+Tier: CORE
 
 # Project: Business Analytics Query Engine
 
@@ -2829,6 +3055,8 @@ This is the beginning of the **continuous-project philosophy** we'll use later w
 
 # CHAPTER 26 — QUERY CHALLENGE SET
 
+Tier: CORE
+
 These should be solved without looking at solutions.
 
 ---
@@ -2950,6 +3178,8 @@ This is deliberate engineering thinking.
 ---
 
 # CHAPTER 27 — FINAL REVIEW & ENGINEERING ASSESSMENT
+
+Tier: CORE
 
 At the end of V03, you should be able to reason about:
 

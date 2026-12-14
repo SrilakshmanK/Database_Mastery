@@ -1,5 +1,7 @@
 # DB V04 — PostgreSQL Internals & Production Engineering
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 04
 
 ---
@@ -213,6 +215,8 @@ Instead:
 
 # CHAPTER 01 — POSTGRESQL ARCHITECTURE MENTAL MODEL
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 Before learning individual components, understand the whole system.
 
 PostgreSQL is not simply:
@@ -316,6 +320,8 @@ This is systems thinking applied to databases.
 ---
 
 # CHAPTER 02 — POSTGRESQL PROCESSES, CONNECTIONS & SESSIONS
+
+Tier: CORE — DB V04 essentials (week 23). Only Ch 02, 07, 08, 09 and 15 of this volume are studied now.
 
 One of the first production concepts is:
 
@@ -426,6 +432,8 @@ It is not purely a database problem.
 
 # CHAPTER 03 — SQL EXECUTION PIPELINE
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 You write:
 
 ```sql
@@ -513,6 +521,8 @@ you are asking:
 ---
 
 # CHAPTER 04 — MEMORY, SHARED BUFFERS & CACHING
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Databases would be painfully slow if every operation required reading from disk.
 
@@ -627,6 +637,8 @@ Memory tuning requires understanding:
 
 # CHAPTER 05 — POSTGRESQL STORAGE ARCHITECTURE
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 PostgreSQL stores persistent database information on disk.
 
 At a high level:
@@ -695,6 +707,8 @@ More indexes aren't free.
 ---
 
 # CHAPTER 06 — PAGES, TUPLES & TABLE STORAGE
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 This chapter gives you the physical mental model.
 
@@ -774,6 +788,8 @@ Understand:
 ---
 
 # CHAPTER 07 — MVCC FROM FIRST PRINCIPLES
+
+Tier: CORE — DB V04 essentials (week 23). Only Ch 02, 07, 08, 09 and 15 of this volume are studied now.
 
 This is one of the most important PostgreSQL concepts.
 
@@ -865,6 +881,8 @@ This is simplified, but it is an extremely useful operational model.
 
 # CHAPTER 08 — TRANSACTIONS & ISOLATION LEVELS
 
+Tier: CORE — DB V04 essentials (week 23). Only Ch 02, 07, 08, 09 and 15 of this volume are studied now.
+
 A transaction is a logical unit of work.
 
 ---
@@ -954,6 +972,8 @@ The transfer should not leave the system half-completed.
 ---
 
 # CHAPTER 09 — LOCKS & CONCURRENCY
+
+Tier: CORE — DB V04 essentials (week 23). Only Ch 02, 07, 08, 09 and 15 of this volume are studied now.
 
 Transactions alone don't explain every concurrency problem.
 
@@ -1069,6 +1089,8 @@ Later, combine activity information with lock views during troubleshooting.
 
 # CHAPTER 10 — WAL & DURABILITY
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 WAL means:
 
 > Write-Ahead Logging.
@@ -1148,6 +1170,8 @@ data pages eventually persisted
 
 # CHAPTER 11 — CHECKPOINTS & CRASH RECOVERY
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 ---
 
 # 11.1 Checkpoint
@@ -1206,6 +1230,8 @@ Therefore production systems care about:
 ---
 
 # CHAPTER 12 — VACUUM, DEAD TUPLES & TABLE BLOAT
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 This is a critical PostgreSQL operational concept.
 
@@ -1291,6 +1317,8 @@ Look for information about:
 ---
 
 # CHAPTER 13 — POSTGRESQL INDEX INTERNALS
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 V03 taught you how indexes affect queries.
 
@@ -1407,6 +1435,8 @@ Indexing is a workload decision.
 
 # CHAPTER 14 — QUERY PLANNER & STATISTICS
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 PostgreSQL's planner doesn't know the future.
 
 It makes estimates.
@@ -1490,6 +1520,8 @@ If they're dramatically different, investigate:
 ---
 
 # CHAPTER 15 — CONNECTION POOLING
+
+Tier: CORE — DB V04 essentials (week 23). Only Ch 02, 07, 08, 09 and 15 of this volume are studied now.
 
 Connection pooling deserves deeper treatment because it directly affects backend architecture.
 
@@ -1577,6 +1609,8 @@ BEGIN
 
 # CHAPTER 16 — POSTGRESQL CONFIGURATION
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 PostgreSQL has many configuration settings.
 
 Don't memorize all of them.
@@ -1646,6 +1680,8 @@ You don't need to memorize every parameter.
 ---
 
 # CHAPTER 17 — DATABASE SECURITY & ACCESS CONTROL
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Production databases must assume that credentials can be exposed.
 
@@ -1736,6 +1772,8 @@ The application layer controls access.
 ---
 
 # CHAPTER 18 — BACKUP & RESTORE ENGINEERING
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 A backup isn't valuable merely because:
 
@@ -1835,6 +1873,8 @@ The exact implementation depends on the environment.
 ---
 
 # CHAPTER 19 — POINT-IN-TIME RECOVERY CONCEPTS
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Logical backups alone aren't enough for every production recovery strategy.
 
@@ -1937,6 +1977,8 @@ RTO = 30 minutes
 
 # CHAPTER 20 — REPLICATION FUNDAMENTALS
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 Replication means maintaining copies of database state across systems.
 
 ---
@@ -2034,6 +2076,8 @@ You may need both.
 
 # CHAPTER 21 — HIGH AVAILABILITY CONCEPTS
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 Replication is a component.
 
 High availability is a larger system.
@@ -2104,6 +2148,8 @@ A production HA system requires coordinated infrastructure, automation, monitori
 ---
 
 # CHAPTER 22 — PARTITIONING
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Partitioning divides a large logical table into smaller physical pieces.
 
@@ -2196,6 +2242,8 @@ justify it.
 ---
 
 # CHAPTER 23 — DATABASE MONITORING & OBSERVABILITY
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Production databases need observability.
 
@@ -2308,6 +2356,8 @@ This connects directly to DevOps Volume 18 later.
 
 # CHAPTER 24 — PRODUCTION TROUBLESHOOTING
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 This chapter is about thinking.
 
 ---
@@ -2419,6 +2469,8 @@ This is why diagnosis must be systematic.
 ---
 
 # CHAPTER 25 — POSTGRESQL PERFORMANCE ENGINEERING
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Performance engineering is a process.
 
@@ -2541,6 +2593,8 @@ The exact targets depend on the application.
 ---
 
 # CHAPTER 26 — POSTGRESQL DEPLOYMENT & OPERATIONS
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 Now connect PostgreSQL with DevOps.
 
@@ -2674,6 +2728,8 @@ This becomes extremely important for production systems.
 ---
 
 # CHAPTER 27 — MINI-PROJECT
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 # Project: Production PostgreSQL Lab
 
@@ -3151,6 +3207,8 @@ postgres-ecommerce-lab/
 
 # CHAPTER 28 — FAILURE INJECTION & RECOVERY DRILLS
 
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
+
 This chapter is mandatory.
 
 Production engineering is learned by understanding failure.
@@ -3301,6 +3359,8 @@ The objective is:
 ---
 
 # CHAPTER 29 — FINAL REVIEW & ENGINEERING ASSESSMENT
+
+Tier: LATER — after you are hired, alongside main roadmap V20 (SRE). Skip it now.
 
 By the end of V04, you should understand:
 

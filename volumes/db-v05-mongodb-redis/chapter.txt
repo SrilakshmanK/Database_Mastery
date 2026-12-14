@@ -1,5 +1,7 @@
 # DB V05 — MongoDB, Redis & Polyglot Persistence
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 05
 
 ---
@@ -233,6 +235,8 @@ The actual architecture depends on the application.
 
 # CHAPTER 01 — WHY NOSQL EXISTS
 
+Tier: CORE
+
 First, understand the problem.
 
 SQL databases are extremely powerful.
@@ -324,6 +328,8 @@ It means:
 ---
 
 # CHAPTER 02 — DATABASE MODEL COMPARISON
+
+Tier: CORE
 
 Let's establish the major models.
 
@@ -436,6 +442,8 @@ Not:
 ---
 
 # CHAPTER 03 — MONGODB MENTAL MODEL
+
+Tier: CORE — concepts only: read and do the modelling exercises; installing and running MongoDB comes LATER.
 
 MongoDB is a document-oriented database.
 
@@ -573,6 +581,8 @@ Therefore:
 
 # CHAPTER 04 — DOCUMENTS, BSON & COLLECTIONS
 
+Tier: CORE — concepts only: read and do the modelling exercises; installing and running MongoDB comes LATER.
+
 MongoDB stores documents using BSON.
 
 BSON means:
@@ -653,6 +663,8 @@ This is useful when the nested data belongs naturally to the parent document.
 ---
 
 # CHAPTER 05 — MONGODB INSTALLATION & ENVIRONMENT
+
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
 
 Use Ubuntu-first development.
 
@@ -736,6 +748,8 @@ Never use production data casually in local development.
 ---
 
 # CHAPTER 06 — MONGODB CRUD
+
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
 
 CRUD:
 
@@ -845,6 +859,8 @@ because it can remove an entire collection's data.
 
 # CHAPTER 07 — MONGODB QUERY OPERATORS
 
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
+
 MongoDB provides query operators.
 
 Important categories:
@@ -953,6 +969,8 @@ The dot notation allows access to nested fields.
 
 # CHAPTER 08 — MONGODB DATA MODELING
 
+Tier: CORE — concepts only: read and do the modelling exercises; installing and running MongoDB comes LATER.
+
 This is the most important MongoDB chapter.
 
 Don't start with:
@@ -1026,6 +1044,8 @@ These questions drive the model.
 ---
 
 # CHAPTER 09 — EMBEDDING VS REFERENCING
+
+Tier: CORE — concepts only: read and do the modelling exercises; installing and running MongoDB comes LATER.
 
 This is one of the most important MongoDB decisions.
 
@@ -1141,6 +1161,8 @@ These are guidelines, not absolute rules.
 
 # CHAPTER 10 — SCHEMA VALIDATION & DATA INTEGRITY
 
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
+
 Flexible schema does not mean careless schema.
 
 ---
@@ -1217,6 +1239,8 @@ where appropriate.
 ---
 
 # CHAPTER 11 — MONGODB INDEXES
+
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
 
 MongoDB indexes serve the same fundamental purpose as PostgreSQL indexes:
 
@@ -1321,6 +1345,8 @@ Don't index everything.
 ---
 
 # CHAPTER 12 — MONGODB AGGREGATION PIPELINE
+
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
 
 MongoDB's aggregation pipeline is one of its most powerful features.
 
@@ -1480,6 +1506,8 @@ If you frequently need complicated joins, reconsider whether the document model 
 
 # CHAPTER 13 — MONGODB TRANSACTIONS & CONSISTENCY
 
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
+
 MongoDB supports transactions.
 
 This is important because an old misconception is:
@@ -1553,6 +1581,8 @@ You need to understand the requirements before choosing a design.
 ---
 
 # CHAPTER 14 — MONGODB WITH NODE.JS
+
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
 
 This connects directly to your backend development.
 
@@ -1646,6 +1676,8 @@ Validate and constrain inputs.
 
 # CHAPTER 15 — MONGODB WITH FASTAPI
 
+Tier: LATER — MongoDB hands-on, after you are hired (earlier only for a topic your MERN job needs that week).
+
 The same principles apply to Python.
 
 Architecture:
@@ -1708,6 +1740,8 @@ They do not have to be identical.
 
 # CHAPTER 16 — REDIS MENTAL MODEL
 
+Tier: CORE
+
 Now we move to Redis.
 
 Redis is an in-memory data store commonly used for:
@@ -1769,6 +1803,8 @@ PostgreSQL may remain the durable source of truth.
 ---
 
 # CHAPTER 17 — REDIS DATA STRUCTURES
+
+Tier: CORE
 
 Redis provides more than strings.
 
@@ -1863,6 +1899,8 @@ We will use them conceptually, not attempt to build a complete messaging platfor
 
 # CHAPTER 18 — REDIS EXPIRATION & TTL
 
+Tier: CORE
+
 One of Redis's most important features is expiration.
 
 ---
@@ -1925,6 +1963,8 @@ should not disappear simply because a TTL expired.
 ---
 
 # CHAPTER 19 — REDIS CACHING
+
+Tier: CORE
 
 Caching is one of the most important practical uses of Redis.
 
@@ -2046,6 +2086,8 @@ There is no universal TTL.
 
 # CHAPTER 20 — SESSIONS, COUNTERS & RATE LIMITING
 
+Tier: CORE
+
 Redis becomes extremely useful for backend infrastructure.
 
 ---
@@ -2138,6 +2180,8 @@ can be performed very quickly.
 ---
 
 # CHAPTER 21 — CACHE INVALIDATION & FAILURE MODES
+
+Tier: CORE
 
 Caching is easy to add.
 
@@ -2286,6 +2330,8 @@ Therefore:
 
 # CHAPTER 22 — REDIS RELIABILITY FUNDAMENTALS
 
+Tier: CORE
+
 Redis can persist data depending on its configuration and deployment model.
 
 But you should understand the difference between:
@@ -2354,6 +2400,8 @@ The correct question remains:
 ---
 
 # CHAPTER 23 — POSTGRESQL VS MONGODB VS REDIS
+
+Tier: SKIM — week 23. V10.5 System Design Ch 05 goes deeper on choosing databases.
 
 There is no universal winner.
 
@@ -2437,6 +2485,8 @@ Cost
 ---
 
 # CHAPTER 24 — POLYGLOT PERSISTENCE
+
+Tier: SKIM — week 23. V10.5 System Design Ch 05 goes deeper on choosing databases.
 
 Using different databases for different requirements is called:
 
@@ -2540,6 +2590,8 @@ This is database architecture.
 ---
 
 # CHAPTER 25 — DATABASE SELECTION & ARCHITECTURE DECISIONS
+
+Tier: SKIM — week 23. V10.5 System Design Ch 05 goes deeper on choosing databases.
 
 When designing a system, use a decision process.
 
@@ -2673,6 +2725,8 @@ fast repeated reads
 ---
 
 # CHAPTER 26 — MINI-PROJECT
+
+Tier: LATER — needs MongoDB hands-on; after you are hired.
 
 # Project: Polyglot Backend Data Layer
 
@@ -2976,6 +3030,8 @@ Every duplicate creates synchronization responsibility.
 
 # CHAPTER 27 — FAILURE INJECTION & ARCHITECTURE DRILLS
 
+Tier: LATER — after you are hired.
+
 This chapter is mandatory.
 
 ---
@@ -3120,6 +3176,8 @@ Use this to demonstrate why ownership must be explicit.
 ---
 
 # CHAPTER 28 — FINAL REVIEW & ENGINEERING ASSESSMENT
+
+Tier: CORE — partly. End of week 16: answer the NoSQL Fundamentals, MongoDB Modeling, Redis, Caching and Redis Applications sections. Week 23: Polyglot Persistence and Database Selection. All other sections are LATER.
 
 At the end of V05, you should understand the following.
 

@@ -1,5 +1,7 @@
 # DB V02 — PostgreSQL & SQL Foundations
 
+> **Study order, weeks, tiers and checkpoints:** see `DB_TRACK_PLAN.md` in the `volumes` folder. Each chapter's `Tier:` line says whether to study it now (CORE), skim it (SKIM) or leave it for later (LATER).
+
 ## Database Engineering Roadmap — Volume 02
 
 ---
@@ -177,6 +179,8 @@ database-project/
 
 # CHAPTER 01 — POSTGRESQL MENTAL MODEL
 
+Tier: CORE
+
 ## 1.1 What Is PostgreSQL?
 
 PostgreSQL is an open-source relational database management system.
@@ -261,16 +265,33 @@ PostgreSQL becomes the persistent data layer.
 
 # CHAPTER 02 — POSTGRESQL INSTALLATION & ENVIRONMENT
 
+Tier: CORE
+
 ## 2.1 Ubuntu Installation
 
-On Ubuntu, PostgreSQL can be installed through the package manager.
+Install **PostgreSQL 18** and use it for the whole DB track (see `DB_TRACK_PLAN.md` for why).
 
-Typical workflow:
+Ubuntu's own package gives you whichever version was current when your Ubuntu release came out. To choose the version, add the official PostgreSQL apt repository first:
+
+```bash
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+```
+
+The script asks you to confirm: press Enter. Then install version 18:
 
 ```bash
 sudo apt update
-sudo apt install postgresql postgresql-contrib
+sudo apt install -y postgresql-18
 ```
+
+Check that exactly one cluster exists, version 18, on port 5432:
+
+```bash
+pg_lsclusters
+```
+
+If you see an older version as well (for example from an earlier install), ask the tutor to help you remove the old cluster before continuing, so that version 18 owns port 5432.
 
 Check the service:
 
@@ -340,6 +361,8 @@ sudo -u postgres psql
 ---
 
 # CHAPTER 03 — POSTGRESQL ARCHITECTURE AT USER LEVEL
+
+Tier: CORE
 
 We don't need deep PostgreSQL internals yet.
 
@@ -424,6 +447,8 @@ We'll explore this properly later.
 ---
 
 # CHAPTER 04 — CONNECTING TO POSTGRESQL
+
+Tier: CORE
 
 ## 4.1 psql
 
@@ -553,6 +578,8 @@ psql command
 
 # CHAPTER 05 — DATABASES, SCHEMAS & NAMESPACES
 
+Tier: CORE
+
 ## 5.1 Create a Database
 
 Example:
@@ -631,6 +658,8 @@ Use complexity only when there is a reason.
 ---
 
 # CHAPTER 06 — CREATING TABLES
+
+Tier: CORE
 
 Now we start writing SQL.
 
@@ -718,6 +747,8 @@ Now the relationship exists in the database.
 ---
 
 # CHAPTER 07 — DATA TYPES
+
+Tier: CORE
 
 Choosing appropriate data types matters.
 
@@ -838,6 +869,8 @@ Use relational columns when the data is relational and needs relational guarante
 
 # CHAPTER 08 — CONSTRAINTS
 
+Tier: CORE
+
 Constraints turn business rules into database-enforced rules.
 
 ---
@@ -916,6 +949,8 @@ CREATE TABLE products (
 
 # CHAPTER 09 — INSERT & DATA CREATION
 
+Tier: CORE
+
 ## 9.1 Insert One Row
 
 ```sql
@@ -962,9 +997,73 @@ SELECT ...
 
 We will use this later when working with real data transformations.
 
+
+---
+
+# 9.5 Upsert: Insert or Update with ON CONFLICT
+
+Sometimes a row may already exist. Instead of failing, you can tell PostgreSQL what to do. This needs a `UNIQUE` constraint or primary key on the column you check (here `sku`, from Chapter 08):
+
+```sql
+INSERT INTO products (name, price, stock, sku)
+VALUES ('Keyboard', 1400.00, 25, 'KB001')
+ON CONFLICT (sku)
+DO UPDATE SET price = EXCLUDED.price,
+              stock = EXCLUDED.stock;
+```
+
+`EXCLUDED` means "the row I tried to insert". To skip duplicates silently instead:
+
+```sql
+INSERT INTO products (name, price, stock, sku)
+VALUES ('Keyboard', 1400.00, 25, 'KB001')
+ON CONFLICT (sku) DO NOTHING;
+```
+
+**Why it matters:** re-running an import (and later, an AI document-ingestion job) must not create duplicates. An operation you can safely repeat is called **idempotent**.
+
+PostgreSQL 19 adds `ON CONFLICT DO SELECT` for "get the row or create it" in one statement. You're on 18, so use `DO NOTHING` or `DO UPDATE ... RETURNING`.
+
+---
+
+# 9.6 Bulk Loading with \copy
+
+Inserting thousands of rows one `INSERT` at a time is slow. `psql`'s `\copy` command loads a CSV file from your machine in one go:
+
+```sql
+\copy products (name, price, stock, sku) FROM 'products.csv' WITH (FORMAT csv, HEADER true)
+```
+
+`\copy` (with a backslash) is run by `psql` and reads the file from **your** machine. Plain `COPY ... FROM 'file'` is run by the server, reads the server's disk and needs extra privileges.
+
+`\copy` can't do `ON CONFLICT` by itself. To load a file that may contain rows you already have, load it into a staging table first. Run all three statements in the same `psql` session: a `TEMP` table disappears when you disconnect. The staging table has only the CSV's columns and no constraints, so every row loads; the constraints on `products` check the data during the final `INSERT`.
+
+```sql
+CREATE TEMP TABLE products_staging (
+    name  TEXT,
+    price NUMERIC(10,2),
+    stock INTEGER,
+    sku   TEXT
+);
+
+\copy products_staging (name, price, stock, sku) FROM 'products.csv' WITH (FORMAT csv, HEADER true)
+
+INSERT INTO products (name, price, stock, sku)
+SELECT name, price, stock, sku FROM products_staging
+ON CONFLICT (sku) DO UPDATE SET price = EXCLUDED.price, stock = EXCLUDED.stock;
+```
+
+### Lab
+
+1. Write a short Python script that creates `products.csv` with 1,000 rows (header line, then `name,price,stock,sku`).
+2. Load it with `\copy`. Count the rows.
+3. Change 10 prices in the CSV and add 5 new rows. Load it again through the staging table. Prove that there are now 1,005 rows and that the 10 prices changed.
+
 ---
 
 # CHAPTER 10 — SELECT & READING DATA
+
+Tier: CORE
 
 The most important SQL command is:
 
@@ -1054,6 +1153,8 @@ We will revisit query execution in V03/V04.
 ---
 
 # CHAPTER 11 — FILTERING, SORTING & LIMITING
+
+Tier: CORE
 
 ## 11.1 WHERE
 
@@ -1163,6 +1264,8 @@ Later we will learn why OFFSET pagination can become problematic for large datas
 
 # CHAPTER 12 — NULL & THREE-VALUED LOGIC
 
+Tier: CORE
+
 NULL requires special care.
 
 ---
@@ -1235,6 +1338,8 @@ This affects filtering and conditions.
 ---
 
 # CHAPTER 13 — UPDATE & DELETE
+
+Tier: CORE
 
 ## 13.1 UPDATE
 
@@ -1316,6 +1421,8 @@ We will discuss this through application design later.
 
 # CHAPTER 14 — AGGREGATE FUNCTIONS
 
+Tier: CORE
+
 Aggregates calculate information from multiple rows.
 
 ---
@@ -1377,6 +1484,8 @@ These are database problems.
 ---
 
 # CHAPTER 15 — GROUP BY & HAVING
+
+Tier: CORE
 
 Suppose:
 
@@ -1441,6 +1550,8 @@ This distinction becomes important in V03.
 ---
 
 # CHAPTER 16 — JOINS
+
+Tier: CORE
 
 Joins are fundamental to relational databases.
 
@@ -1549,6 +1660,8 @@ Don't memorize join diagrams without understanding the business question.
 
 # CHAPTER 17 — SUBQUERIES & QUERY COMPOSITION
 
+Tier: CORE
+
 V03 will go much deeper here.
 
 For now, understand the fundamentals.
@@ -1625,6 +1738,8 @@ We introduce the concepts now without turning V02 into an advanced SQL volume.
 
 # CHAPTER 18 — DATES, TIMES & STRINGS
 
+Tier: CORE
+
 Real applications constantly manipulate dates and strings.
 
 ---
@@ -1700,6 +1815,8 @@ Don't simply treat every timestamp as a random string.
 ---
 
 # CHAPTER 19 — POSTGRESQL TRANSACTIONS
+
+Tier: CORE
 
 Now connect V01's ACID theory to actual PostgreSQL.
 
@@ -1791,6 +1908,8 @@ The transaction boundary protects the operation.
 ---
 
 # CHAPTER 20 — POSTGRESQL FUNCTIONS & USEFUL FEATURES
+
+Tier: CORE
 
 We will introduce useful PostgreSQL capabilities without diving into advanced database programming.
 
@@ -1892,6 +2011,8 @@ The rule remains:
 
 # CHAPTER 21 — DATABASE USERS, ROLES & PERMISSIONS
 
+Tier: CORE
+
 PostgreSQL has a role system.
 
 ---
@@ -1970,6 +2091,8 @@ This becomes much more important in DB V04 and DevOps V17.
 
 # CHAPTER 22 — POSTGRESQL BACKUP & RESTORE BASICS
 
+Tier: CORE
+
 We learned the concepts in V01.
 
 Now we get basic hands-on experience.
@@ -2031,6 +2154,8 @@ Actually test the restore.
 ---
 
 # CHAPTER 23 — APPLICATION ↔ POSTGRESQL INTEGRATION
+
+Tier: CORE
 
 Now connect PostgreSQL to your backend knowledge.
 
@@ -2126,9 +2251,80 @@ database
 
 This protects against SQL injection.
 
+
+---
+
+# 23.5 Lab — PostgreSQL from Python with psycopg 3
+
+Basic Python from your DSA hour is enough for this lab.
+
+**Setup**
+
+```bash
+mkdir db-python-lab && cd db-python-lab
+python3 -m venv .venv
+source .venv/bin/activate
+pip install "psycopg[binary]"
+```
+
+Create an application role and database (as the `postgres` superuser, using Chapter 21's role knowledge). Never connect your applications as `postgres`:
+
+```sql
+CREATE ROLE app_user LOGIN PASSWORD 'change_me';
+CREATE DATABASE shop OWNER app_user;
+```
+
+**Read with parameters**
+
+```python
+import psycopg
+
+DSN = "host=localhost port=5432 dbname=shop user=app_user password=change_me"
+
+with psycopg.connect(DSN) as conn:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, name, price FROM products WHERE price < %s ORDER BY price",
+            (2000,),
+        )
+        for row in cur.fetchall():
+            print(row)
+```
+
+* `%s` is a **placeholder**. The values go separately, as a tuple: `(2000,)`. Never build SQL with f-strings or `+`.
+* When the `with psycopg.connect(...)` block ends, psycopg commits if no error happened, rolls back if one did, and closes the connection.
+
+**A transaction**
+
+```python
+with psycopg.connect(DSN) as conn:
+    with conn.transaction():
+        conn.execute("UPDATE products SET stock = stock - 1 WHERE sku = %s", ("KB001",))
+        conn.execute("UPDATE products SET stock = stock + 1 WHERE sku = %s", ("MS001",))
+```
+
+Both updates succeed together, or neither happens.
+
+### Tasks
+
+1. Query products under a price you pass as a parameter.
+2. Insert a product with `RETURNING id` and print the new id.
+3. Write a transaction that raises an exception halfway (`raise ValueError("boom")` between the two updates). Prove in `psql` that nothing changed.
+4. Write the same query once with an f-string and once with a placeholder, then try the input `x' OR '1'='1`. Explain what happened in each case (this is SQL injection).
+
+---
+
+# 23.6 Connection Pools, SQLAlchemy and Async Drivers
+
+* **Connection pools.** Opening a connection is slow (Chapter 04). A web server keeps a **pool** of open connections and lends them to requests. psycopg has one (`pip install "psycopg[pool]"`, then `psycopg_pool.ConnectionPool`), and SQLAlchemy has one built in.
+* **SQLAlchemy 2.0** is the ORM and query builder you'll use with FastAPI in main roadmap V08 Ch 14, together with Alembic for migrations. Keep the rule from §23.3: know what SQL the ORM sends.
+* **Async drivers** (psycopg's async mode, asyncpg) let async web servers wait for the database without blocking. Awareness for now; you'll meet them in async FastAPI code.
+
 ---
 
 # CHAPTER 24 — DATABASE DEVELOPMENT WORKFLOW
+
+Tier: CORE
 
 Now we turn PostgreSQL knowledge into professional practice.
 
@@ -2237,6 +2433,8 @@ This will become part of database DevOps later.
 ---
 
 # CHAPTER 25 — MINI-PROJECT
+
+Tier: CORE
 
 # Project: E-Commerce PostgreSQL Database
 
@@ -2593,6 +2791,8 @@ This is intentionally structured like a real engineering repository.
 ---
 
 # CHAPTER 26 — FINAL REVIEW & ENGINEERING ASSESSMENT
+
+Tier: CORE
 
 At the end of V02, you should be able to:
 
