@@ -1075,7 +1075,7 @@ N : N
 
 This becomes critical when designing schemas.
 
----
+---  > done dec 14 
 
 # CHAPTER 08 — ENTITY-RELATIONSHIP MODELING
 
